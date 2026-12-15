@@ -325,6 +325,8 @@ def actualizar_config(guardada, nueva):
         actual = config.setdefault("extras", {}).setdefault(grupo, {**datos, "opciones": {}})
         for opcion, precio in datos["opciones"].items():
             actual["opciones"].setdefault(opcion, precio)
+    for producto, precio in nueva.get("precios_base", {}).items():
+        config.setdefault("precios_base", {}).setdefault(producto, precio)
     for clave in ["tallas", "productos", "varios", "version"]:
         if clave in nueva:
             config[clave] = nueva[clave]
@@ -435,12 +437,17 @@ def euros(valor):
     return f"{texto} €"
 
 
-def calcular(config, elecciones, cantidad):
+def precio_base(config, producto):
+    """El mono tiene su propio precio base; el maillot (y lo demás) usa el precio base general."""
+    return config.get("precios_base", {}).get(producto, config["precio_base"])
+
+
+def calcular(config, elecciones, cantidad, producto=None):
     """Devuelve las líneas del presupuesto, el precio por maillot y el total."""
     lineas = []
-    unidad = config["precio_base"]
+    unidad = precio_base(config, producto)
     if unidad:
-        lineas.append(("Precio base", unidad))
+        lineas.append((f"Precio base ({producto})" if producto else "Precio base", unidad))
     for grupo, eleccion in elecciones.items():
         # Un grupo de varias opciones (por ejemplo Tejido) devuelve una lista.
         for opcion in (eleccion if isinstance(eleccion, list) else [eleccion] if eleccion else []):
@@ -530,7 +537,7 @@ def medidas_visibles():
     bloques = ["Cuerpo"]
     if lleva_manga_larga():
         bloques.append("Manga")
-    if st.session_state.get("es_mono"):
+    if st.session_state.get("producto") == "Mono":
         bloques.append("Mono")
     return bloques
 
@@ -621,7 +628,7 @@ def enviar_pedido(config):
 
     elecciones = elecciones_actuales(config)
     recorte = es_recorte()
-    _, unidad, total = calcular(config, elecciones, s.cantidad)
+    _, unidad, total = calcular(config, elecciones, s.cantidad, s.get("producto"))
     extras = extras_elegidos(config)
     total += sum(p for _, p in extras)
     texto_de = {g: ", ".join(v) if isinstance(v, list) else (v or "") for g, v in elecciones.items()}
@@ -676,7 +683,6 @@ def enviar_pedido(config):
     s.modelo = None
     s.talla = None
     s.manga_lado = None
-    s.es_mono = False
     s.cantidad = 1
 
 
@@ -868,7 +874,8 @@ def pagina_pedido():
             )
             if disenos:
                 st.image(disenos[:6], width=110)
-            st.pills("Producto", config["productos"], key="producto", default=config["productos"][0])
+            st.pills("Producto", config["productos"], key="producto", default=config["productos"][0],
+                     format_func=lambda p: p if es_recorte() else f"{p} · {euros(precio_base(config, p))}")
             for grupo in grupos_visibles(config):
                 opciones = config["opciones"][grupo]
                 if es_varios(config, grupo):
@@ -889,7 +896,6 @@ def pagina_pedido():
                          format_func=lambda t: f"Talla {t}" if str(t).isdigit() else str(t))
             elif tallaje == "A medida":
                 st.markdown("**Medidas de la gimnasta, en centímetros**")
-                st.toggle("Es un mono (con piernas)", key="es_mono")
                 for bloque in medidas_visibles():
                     st.markdown(f"*{bloque}*")
                     cols = st.columns(3)
@@ -925,7 +931,7 @@ def pagina_pedido():
     with derecha:
         elecciones = elecciones_actuales(config)
         cantidad = st.session_state.get("cantidad", 1)
-        lineas, unidad, total = calcular(config, elecciones, cantidad)
+        lineas, unidad, total = calcular(config, elecciones, cantidad, st.session_state.get("producto"))
         mostrar_html(tarjeta_resumen(lineas, unidad, cantidad, total, extras_elegidos(config), consultar=es_recorte()))
 
         faltan = datos_que_faltan(config)
@@ -1695,6 +1701,11 @@ def pagina_precios():
     base = st.number_input("Precio base del maillot (€)", min_value=0.0, step=1.0,
                            value=float(config["precio_base"]),
                            help="Se suma siempre. Déjalo a 0 si el precio sale solo de las opciones.")
+    bases = {
+        producto: st.number_input(f"Precio base del {producto.lower()} (€)", min_value=0.0, step=1.0,
+                                  value=float(precio), key="base_" + producto)
+        for producto, precio in config.get("precios_base", {}).items()
+    }
     nuevas = {}
     columnas = st.columns(2)
     for i, (grupo, opciones) in enumerate(config["opciones"].items()):
@@ -1715,6 +1726,8 @@ def pagina_precios():
 
     if st.button("Guardar precios", type="primary"):
         config["precio_base"] = base
+        if bases:
+            config["precios_base"] = bases
         config["opciones"] = nuevas
         if config.get("extras"):
             config["extras"] = nuevos_extras

@@ -1,6 +1,9 @@
 {
-  "version": 4,
+  "version": 5,
   "precio_base": 60,
+  "precios_base": {
+    "Mono": 80
+  },
   "opciones": {
     "Técnica": {
       "Sublimación": 0,
@@ -68,6 +71,6 @@
   },
   "nota_piedras": "Las piedras de coser se entregan solo pegadas. Pregunta presupuesto para entregarlas cosidas.",
   "varios": [],
-  "productos": ["Maillot de competición"],
+  "productos": ["Maillot de competición", "Mono"],
   "tallas": ["2", "4", "6", "8", "10", "12", "14", "16", "18", "20"]
 }
