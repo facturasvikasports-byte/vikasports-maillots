@@ -689,7 +689,7 @@ def imagen_en_linea(nombre):
 WHATSAPP_NUMERO = "662 448 237"
 WHATSAPP_ENLACE = "https://wa.me/34662448237"
 
-# Catálogo de maillots: el botón «Lo quiero» abre este formulario con ?modelo=VKS-221
+# Catálogo de maillots: el botón «Personalizar» abre este formulario con ?modelo=VKS-221
 CATALOGO_URL = "https://facturasvikasports-byte.github.io/catalogo/"
 ARCHIVO_CATALOGO = CARPETA / "catalogo.json"
 
@@ -1409,7 +1409,7 @@ def ficha_pedido(p, donde):
         if codigo:
             st.markdown(f"**Modelo elegido en el catálogo:**  \n### {p['modelo']}")
         else:
-            st.caption("Este pedido no tiene modelo de catálogo: la clienta no llegó desde el botón «Lo quiero».")
+            st.caption("Este pedido no tiene modelo de catálogo: la clienta no llegó desde el botón «Personalizar».")
         if codigo:
             st.link_button("Ver el modelo en el catálogo", f"{CATALOGO_URL}#{codigo}", width="stretch")
             if foto_catalogo(codigo) is None:
