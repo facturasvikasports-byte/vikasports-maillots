@@ -1,0 +1,46 @@
+# Abre el formulario varias veces al dia para que Supabase no pause la base de datos por falta de uso.
+# Solo carga la pagina: no envia pedidos ni cambia datos.
+name: Mantener activa la base de datos
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  visita:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Abrir el formulario
+        env:
+          CANAL: chrome
+        run: |
+          python3 -m venv entorno
+          entorno/bin/pip install -q playwright==1.66.1
+          cat > visita.py <<'FIN'
+          import os, sys, time
+          from playwright.sync_api import sync_playwright
+
+          URL = "https://vikasports-maillots.streamlit.app/"
+          with sync_playwright() as p:
+              navegador = p.chromium.launch(channel=os.environ.get("CANAL") or None)
+              pagina = navegador.new_page()
+              pagina.goto(URL, timeout=90000)
+              fin = time.time() + 240
+              while time.time() < fin:
+                  for marco in pagina.frames:
+                      try:
+                          if marco.get_by_text("Nombre y apellido").count():
+                              print("La página funciona y la base de datos responde.")
+                              sys.exit(0)
+                          despertar = marco.get_by_role("button", name="get this app back up")
+                          if despertar.count():
+                              print("La página estaba dormida: se despierta.")
+                              despertar.first.click()
+                      except Exception as error:
+                          print("Reintento:", type(error).__name__)
+                  pagina.wait_for_timeout(3000)
+              print("La página no ha cargado el formulario.")
+              sys.exit(1)
+          FIN
+          entorno/bin/python visita.py
