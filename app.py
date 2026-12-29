@@ -23,6 +23,7 @@ import pandas as pd
 import streamlit as st
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import OperationalError
 
 CARPETA = Path(__file__).parent
 ARCHIVO_PRECIOS = CARPETA / "precios.json"
@@ -657,7 +658,14 @@ def enviar_pedido(config):
         "precio_unidad": None if recorte else unidad,
         "total": None if recorte else total,
     }
-    numero = guardar_pedido(pedido, imagenes)
+    try:
+        numero = guardar_pedido(pedido, imagenes)
+    except OperationalError as error:
+        # Sin conexión: el formulario se queda relleno para que la clienta no pierda nada.
+        print(f"Base de datos sin conexión al guardar un pedido: {error}")
+        s.aviso = ("error", "No hemos podido confirmar que tu pedido se haya guardado. Tus datos siguen en el "
+                            f"formulario: escríbenos por WhatsApp al {WHATSAPP_NUMERO} y lo comprobamos contigo.")
+        return
     s.ultimo_pedido = texto_pedido(numero, pedido)
     avisar_por_whatsapp(s.ultimo_pedido)
     if recorte:
@@ -1747,4 +1755,11 @@ PAGINA_PRECIOS = st.Page(pagina_precios, title="Precios", url_path="precios")
 # El menú va oculto para que los clientes solo vean el formulario.
 # Vika Sports entra a gestión con la dirección directa: .../base-de-datos y .../precios
 navegacion = st.navigation([PAGINA_PEDIDO, PAGINA_BASE_DATOS, PAGINA_PRECIOS], position="hidden")
-navegacion.run()
+try:
+    navegacion.run()
+except OperationalError as error:
+    # La base de datos no responde (por ejemplo, si Supabase ha pausado el proyecto).
+    print(f"Base de datos sin conexión: {error}")  # el detalle queda en los registros de Streamlit
+    st.error("Ahora mismo no podemos abrir esta página. Vuelve a intentarlo en unos minutos "
+             "o haz tu pedido por WhatsApp y te atendemos directamente.")
+    st.link_button(f"Escribir por WhatsApp al {WHATSAPP_NUMERO}", WHATSAPP_ENLACE, type="primary")
